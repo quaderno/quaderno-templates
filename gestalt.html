@@ -4,627 +4,286 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{{ document.number }}</title>
+  <!-- what identifies the document, repeated in the top margin from the second page on -->
+  {% assign page_header = title | append: ' ' | append: document.number | replace: '<', '' | replace: '\', '\\\\' | replace: '"', '\"' %}
   <style>
-
-    /* reset & base */
+    /* page 1 shows "1 / n" only when there is more than one page: the value 1 maps to nothing */
+    @counter-style first-page-of { system: fixed 1; symbols: ""{% for total in (2..99) %} "1 / {{ total }}"{% endfor %}; }
+    @page {
+      @top-right { content: "{{ page_header }}"; font: 11px "Helvetica Neue", Arial, sans-serif; font-kerning: none; color: #737373; padding-right: 20px; }
+      @bottom-right { content: counter(page) " / " counter(pages); font: 11px "Helvetica Neue", Arial, sans-serif; color: #737373; padding-right: 20px; }
+    }
+    @page :first { @top-right { content: none; } @bottom-right { content: counter(pages, first-page-of); } }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #fff;
-      color: #525252;
-      font-family: "Helvetica Neue", Arial, sans-serif;
-      font-size: 9px;
-      font-weight: 400;
-      line-height: 1.4;
-    }
-    table    { border-collapse: collapse; }
-    h1, h2, h3, h4, p { margin: 0; padding: 0; font-weight: 400; }
-    address  { font-style: normal; }
-    a:link, a:visited { color: #525252; text-decoration: none; }
-    strong   { font-weight: 600; } /* wkhtmltopdf: 400/600 only */
+    body { margin: 0; padding: 20px; background: #fff; color: #404040; font-family: "Helvetica Neue", Arial, sans-serif; font-size: 12px; line-height: 1.4; font-kerning: none; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { padding: 0; vertical-align: top; text-align: left; }
+    h1 { margin: 0; }
+    a:link, a:visited { color: #404040; text-decoration: none; }
+    address { font-style: normal; }
+    .label { display: block; font-size: 11px; color: #737373; margin-bottom: 2px; }
+    .strong { color: #171717; font-weight: 600; }
+    .right { text-align: right; }
 
-    /* section spacing */
-    .section      { margin-top: 24px; }
-    .divider-line { margin-top: 24px; border-top: 1px solid #E5E5E5; margin-bottom: 24px; }
-    .divider-bar  { margin-top: 24px; height: 6px; border-radius: 3px; background-color: {{ account.color_scheme }}; margin-bottom: 24px; }
+    /* header: logo, title and number on the left, QR on the right, tops aligned */
+    .logo-frame { width: 190px; height: 52px; margin-bottom: 16px; background: url('{{ account.logo_url }}') left center / contain no-repeat; }
+    h1 { font-size: 26px; font-weight: 600; color: #171717; line-height: 1.15; }
+    .number { font-size: 13px; margin-top: 2px; }
+    .demo { display: inline-block; margin-left: 12px; padding: 3px 10px; border-radius: 20px; vertical-align: middle; font-size: 11px; font-weight: 600; background: #FFFBEB; color: #B45309; box-shadow: inset 0 0 0 1px #FDE68A; }
+    .qr-cell { width: 35mm; padding-left: 6mm; }
+    .qr { width: 35mm; text-align: center; font-size: 12px; color: #171717; overflow-wrap: anywhere; }
+    .qr svg { display: block; margin: 0 auto 2.5mm; }
 
-    /* header: logo, title and number on the left, verification QR on the right */
-    .header-table      { width: 100%; }
-    .header-title-cell { vertical-align: top; }
-    .header-qr-cell    { vertical-align: top; width: 1%; padding-left: 16px; white-space: nowrap; }
-    .title-line        { line-height: 1.2; }
-    .doc-title {
-      display: inline-block;
-      vertical-align: middle;
-      font-size: 24px;
-      font-weight: 600;
-      color: #171717;
-      line-height: 1.2;
-    }
-    .doc-number { font-size: 13px; margin-top: 4px; }
-    /* logo frame: fixed 190x65 box; the logo scales up or down to fit, keeping its proportions */
-    .logo-frame {
-      display: block;
-      width: 190px;
-      height: 65px;
-      margin-bottom: 12px;
-      background-repeat: no-repeat;
-      background-position: left center;
-      -webkit-background-size: contain;
-      background-size: contain;
-    }
+    /* what to pay and by when */
+    .summary { margin-top: 28px; border-top: 1px solid #E5E5E5; border-bottom: 1px solid #E5E5E5; }
+    .summary td { padding: 12px 16px 12px 0; }
+    .summary .due { width: 28%; }
+    .due-value { white-space: nowrap; display: block; font-size: 24px; font-weight: 600; line-height: 1.15; color: {{ account.color_scheme }}; }
 
-    .reprint-qualifier           { font-size: 13px; font-style: italic; font-weight: 600; color: #525252; }
-    .reprint-qualifier--original { color: #A3A3A3; }
+    .parties { margin-top: 28px; }
+    .parties td { width: 33.33%; padding-right: 16px; }
+    .party-name { display: block; color: #171717; font-weight: 600; }
+    .subject { margin-top: 28px; }
 
-    .sandbox-banner {
-      background-color: #FEF3C7;
-      color: #78350F;
-      border: 1px solid rgba(245,158,11,.3);
-      border-radius: 4px;
-      padding: 8px 12px;
-      text-align: center;
-      font-size: 11px;
-      font-weight: 600;
-      margin-bottom: 16px;
-    }
+    /* line items: no side padding on the outer cells, so every block shares the same edges */
+    .items { margin-top: 28px; border-collapse: separate; border-spacing: 0; }
+    .items th { font-size: 11px; font-weight: 600; color: #737373; padding: 0 8px 6px; border-bottom: 1px solid #171717; }
+    .items td { padding: 7px 8px; border-bottom: 1px solid #E5E5E5; }
+    .items th:first-child, .items td:first-child { padding-left: 0; }
+    .items th:last-child, .items td:last-child { padding-right: 0; }
+    .items .right { white-space: nowrap; }
+    .items tr { page-break-inside: avoid; }
 
-    .payment-method {
-      display: inline;
-      font-size: 8px;
-      color: #737373;
-      font-style: italic;
-      margin-left: 6px;
-      vertical-align: middle;
-    }
+    /* what to pay first, then the breakdown by tax rate, then the figures in the accounting currency */
+    .money { margin-top: 16px; }
+    .totals { width: 46%; margin-left: auto; page-break-inside: avoid; }
+    .totals td { padding: 3px 0; }
+    .totals td:first-child { white-space: nowrap; }
+    .totals .right, .taxes .right { white-space: nowrap; }
+    .totals .right { padding-left: 12px; }
+    .totals .grand td { border-top: 1px solid #171717; padding-top: 8px; font-size: 14px; font-weight: 600; color: #171717; }
+    .taxes { margin-top: 28px; table-layout: fixed; page-break-inside: avoid; }
+    .taxes th { width: 26%; font-size: 11px; font-weight: 600; color: #737373; padding: 0 0 6px; border-bottom: 1px solid #E5E5E5; }
+    .taxes th:first-child { width: 48%; }
+    .taxes th.right { text-align: right; }
+    .taxes td { padding: 5px 0; border-bottom: 1px solid #E5E5E5; }
+    .taxes .local { display: block; color: #737373; }
+    .taxes .sum td { font-weight: 600; color: #171717; border-bottom: none; }
+    .notice { margin-top: 16px; font-size: 11px; color: #171717; }
+    .conversion { page-break-inside: avoid; margin-top: 16px; font-size: 11px; color: #737373; }
+    .conversion-title { margin-bottom: 3px; }
+    .pair { display: inline-block; margin-right: 20px; white-space: nowrap; }
+    .pair b { font-weight: 600; color: #404040; margin-left: 4px; }
 
-    /* subject */
-    .subject-section { margin-top: 8px; font-size: 11px; }
-    .subject-label   { font-weight: 600; color: #171717; }
+    .other { margin-top: 28px; page-break-inside: avoid; }
+    .other td { width: 50%; padding-right: 16px; }
+    .legal { margin-top: 28px; font-size: 11px; color: #737373; }
+    .legal p { margin: 0; }
 
-    /* metadata */
-    .meta-table         { width: 100%; }
-    .meta-cell          { width: 33.33%; vertical-align: top; padding: 8px 0; }
-    .meta-cell-bordered { border-bottom: 1px solid #E5E5E5; }
-    .meta-value         { display: block; font-size: 11px; }
-    .related-doc-link   { color: #525252; text-decoration: underline; }
-
-    /* parties */
-    .parties-table     { width: 100%; }
-    .party-cell        { vertical-align: top; padding-right: 16px; }
-    .party-cell-last   { padding-right: 0; }
-    .party-cell-2col   { width: 50%; }
-    .party-cell-3col   { width: 33%; }
-    .party-name        { font-size: 11px; font-weight: 600; color: #171717; }
-    .party-body        { font-size: 11px; }
-    .party-field-label { font-weight: 600; color: #171717; }
-
-    /* shared section/field labels */
-    .meta-label,
-    .party-section-label,
-    .other-info-label { display: block; font-weight: 600; color: #171717; }
-    .meta-label,
-    .party-section-label,
-    .other-info-label { font-size: 11px; }
-    .party-section-label,
-    .other-info-label { margin-bottom: 4px; }
-
-    /* line items */
-    .items-table { width: 100%; }
-
-    /* shared table header: items + tax breakdown */
-    .items-header th,
-    .tax-breakdown-table thead th {
-      font-size: 9px;
-      font-weight: 600;
-      color: #171717;
-      padding: 5px 6px;
-      border-bottom: 1px solid #171717;
-      word-wrap: break-word;
-    }
-
-    /* shared column alignment */
-    .items-header th.col-left,
-    .tax-breakdown-table thead th.col-left { text-align: left; }
-    .items-header th.col-right,
-    .tax-breakdown-table thead th.col-right,
-    .item-row td.col-right,
-    .tax-body-row td.col-right,
-    .tax-total-row td.col-right { text-align: right; }
-
-    /* shared data row cells: items, tax breakdown, currency conversion */
-    .item-row td,
-    .tax-body-row td,
-    .currency-row td {
-      font-size: 10px;
-      padding: 5px 6px;
-      border-bottom: 1px solid #E5E5E5;
-    }
-    .item-row td        { vertical-align: top; }
-
-    /* data length: text wraps (incl. long unbroken strings), numbers never wrap */
-    .item-row td:first-child,
-    .tax-body-row td:first-child {
-      word-wrap: break-word;
-      word-break: break-word; /* QtWebKit: needed for auto-layout table cells */
-    }
-    .item-row td.col-right,
-    .tax-body-row td.col-right,
-    .tax-total-row td.col-right { white-space: nowrap; }
-    .item-row:last-child td { border-bottom: none; }
-
-    /* financial zone */
-    .financial-zone           { width: 100%; }
-    .financial-zone-breakdown { width: 65%; vertical-align: top; padding-right: 20px; }
-    .financial-zone-summary   { width: 35%; vertical-align: top; }
-
-    .tax-breakdown-table { width: 100%; }
-    .tax-total-row td {
-      font-size: 10px;
-      font-weight: 600;
-      color: #171717;
-      padding: 5px 6px;
-    }
-
-    .summary-table { width: 100%; }
-    .summary-label { padding-right: 8px; }
-    .summary-value { text-align: right; white-space: nowrap; }
-    .summary-row td {
-      font-size: 10px;
-      padding: 4px 6px;
-      border-bottom: 1px solid #E5E5E5;
-    }
-    .summary-total-row td,
-    .balance-due-row td {
-      font-size: 13px;
-      font-weight: 600;
-      color: #171717;
-      padding: 4px 6px;
-      border-bottom: 1px solid #E5E5E5;
-    }
-    .summary-table tbody tr:last-child td { border-bottom: none; }
-
-    /* currency conversion */
-    .currency-section-label {
-      font-size: 9px;
-      font-weight: 600;
-      color: #171717;
-      padding-bottom: 5px;
-      border-bottom: 1px solid #171717;
-      width: 65%;
-    }
-    .currency-table { width: 65%; }
-    .currency-label { font-weight: 600; color: #737373; }
-    .currency-value { color: #737373; text-align: right; white-space: nowrap; }
-    .currency-table tbody tr:last-child td { border-bottom: none; }
-    .currency-deposit-note { font-size: 8px; color: #737373; font-style: italic; padding-top: 6px; }
-
-    /* other info */
-    .other-info-table     { width: 100%; }
-    .other-info-cell      { vertical-align: top; font-size: 10px; }
-    .other-info-half      { width: 50%; }
-    .other-info-half-left { padding-right: 15px; }
-    .other-info-value     { font-size: 10px; }
-    .legal-text           { font-size: 8px; line-height: 1.5; color: #737373; }
-
-    /* verification code and QR */
-    .verification-code { text-align: right; font-size: 9px; }
-
-    /* footer */
-    .footer-cell  { padding-top: 10px; }
-    .footer-bar   { height: 6px; border-radius: 3px; background-color: {{ account.color_scheme }}; margin-bottom: 6px; }
-    .footer-inner { width: 100%; }
-
-    /* spanning cells in content tbody rows */
-    .section-cell { padding-top: 24px; }
-
-    /* print */
-    @media print {
-      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      tfoot { display: table-footer-group; }
-      /* table-header-group omitted: column headers must not repeat on new pages */
-      .item-row { page-break-inside: avoid; }
-    }
-
+    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
   </style>
 </head>
 <body>
 
-  {% if sandbox %}<div class="sandbox-banner">{{ labels.sandbox_notice }}</div>{% endif %}
+  {% assign estimate = false %}{% if document.type == 'Estimate' %}{% assign estimate = true %}{% endif %}
+  <!-- a credit note asks for no payment: no due date, amount due, bank details, service date or PO number -->
+  {% assign credit = false %}{% if document.type == 'Credit' %}{% assign credit = true %}{% endif %}
 
-  <!-- ① header (standalone) -->
-  <table class="header-table" role="presentation">
-    <tbody>
-      <tr>
-        <td class="header-title-cell">
-          {% if account.logo_url != blank %}
-            <div class="logo-frame" style="background-image:url('{{ account.logo_url }}')" role="img" aria-label="{{ account.full_name }}"></div>
-          {% endif %}
-          <div class="title-line">
-            <h1 class="doc-title">{{ title }}</h1>
-          </div>
-          <div class="doc-number">
-            {{labels.number}} {{ document.number }}
-            {% if reprint.applicable %} 
-              &nbsp;·&nbsp; 
-              {% if reprint.reprint_number == blank %}
-                <span class="reprint-qualifier reprint-qualifier--original">{{ reprint.print_status }}</span>
-              {% else %}
-                <span class="reprint-qualifier">{{ reprint.print_status }} #{{ reprint.reprint_number }}</span>
-              {% endif %}
-            {% endif %}
-          </div>
-        </td>
-        <td class="header-qr-cell">{{ document.verification_qr }}</td>
-      </tr>
-    </tbody>
-  </table>
+  <table role="presentation"><tr>
+    <td>
+      {% if account.logo_url != blank %}<div class="logo-frame" role="img" aria-label="{{ account.full_name }}"></div>{% endif %}
+      <h1>{{ title }}{% if sandbox %}<span class="demo">Demo, no legal value</span>{% endif %}</h1>
+      <div class="number">{{ labels.number }}: {{ document.number }}</div>
+      <div class="number">{{ labels.issue_date }}: {{ document.issue_date | date: 'default', contact.country }}</div>
+      {% unless estimate or credit %}<div class="number">{{ labels.service_date }}: {{ document.supply_date | default: document.issue_date | date: 'default', contact.country }}</div>{% endunless %}
+      {% if document.valid_until != blank %}<div class="number">{{ labels.valid_until }}: {{ document.valid_until | date: 'default', contact.country }}</div>{% endif %}
+      {% if document.po_number != blank and credit == false %}<div class="number">{{ labels.po_number }}: {{ document.po_number }}</div>{% endif %}
+      {% if document.related_document_type != blank %}<div class="number">{{ labels.related_document }}: {{ document.related_document_type | localize_document_type: labels }} {{ document.related_document_number }}{% if document.related_document_date != blank %}, {{ document.related_document_date | date: 'default', contact.country }}{% endif %}</div>{% endif %}
+    </td>
+    {% if document.verification_permalink != blank or document.verification_code != blank %}
+    <!-- the data attribute tells the app the page already has its QR, so it does not add a second one -->
+    <td class="qr-cell"><div class="qr" data-verification-qr>{{ document.verification_permalink }}{{ document.verification_code }}</div></td>
+    {% endif %}
+  </tr></table>
 
-  <!-- ② subject (standalone, conditional) -->
-  {% if document.subject != blank %}
-  <div class="subject-section">
-    <span class="subject-label">{{ labels.subject }}:</span>
-    {{ document.subject }}
-  </div>
-  {% endif %}
+  {% unless credit or document.state == 'paid' %}
+  <table class="summary" role="presentation"><tr>
+    {% if estimate %}
+      <td class="due"><span class="label">{{ labels.total }}</span><span class="due-value">{{ document.total | money }}</span></td>
+    {% else %}
+      <td class="due"><span class="label">{{ labels.amount_due }}</span><span class="due-value">{{ document.amount_due | default: document.total | money }}</span></td>
+      {% if document.due_date != blank %}<td><span class="label">{{ labels.due_date }}</span><span class="due-value">{{ document.due_date | date: 'default', contact.country }}</span></td>{% endif %}
+    {% endif %}
+  </tr></table>
+  {% endunless %}
 
-  <!-- ③ metadata (standalone) — builds ordered array, renders 3 per row -->
-  {% assign meta_str = "issue_date" %}
-  {% if document.due_date != blank %}{% assign meta_str = meta_str | append: "|due_date" %}{% endif %}
-  {% assign meta_str = meta_str | append: "|service_date" %}
-  {% if document.po_number != blank %}{% assign meta_str = meta_str | append: "|po_number" %}{% endif %}
-  {% if document.valid_until != blank %}{% assign meta_str = meta_str | append: "|valid_until" %}{% endif %}
-  {% if document.related_document_type != blank %}{% assign meta_str = meta_str | append: "|related_document" %}{% endif %}
-  {% assign meta_items = meta_str | split: "|" %}
+  <table class="parties" role="presentation"><tr>
+    <td>
+      <span class="label">{{ labels.from }}</span>
+      <address>
+        <span class="party-name">{{ account.full_name }}</span>
+        {{ document.account_address | newline_to_br }}
+        {% if document.account_tax_id != blank %}<br>{{ labels.tax_id }}: {{ document.account_tax_id }}{% endif %}
+        {% if account.email != blank %}<br>{{ account.email }}{% endif %}
+      </address>
+    </td>
+    <td>
+      <span class="label">{{ labels.to }}</span>
+      <address>
+        <span class="party-name">{{ contact.full_name | default: document.contact }}</span>
+        {% if contact.contact_person != blank %}{{ contact.contact_person }}<br>{% endif %}
+        {% if contact.department != blank %}{{ contact.department }}<br>{% endif %}
+        {{ document.billing_address | newline_to_br }}
+        {% if document.tax_id != blank %}<br>{{ labels.tax_id }}: {{ document.tax_id }}{% endif %}
+        {% if contact.email != blank %}<br>{{ contact.email }}{% endif %}
+      </address>
+    </td>
+    <td>
+      {% if document.shipping_address != blank %}
+        <span class="label">{{ labels.shipping_address }}</span>
+        <address>{{ document.shipping_address | newline_to_br }}</address>
+      {% endif %}
+    </td>
+  </tr></table>
 
-  <div class="section" aria-hidden="true"></div>
+  {% if document.subject != blank %}<div class="subject"><span class="label">{{ labels.subject }}</span>{{ document.subject }}</div>{% endif %}
 
-  <table class="meta-table" role="presentation">
-    <tbody>
-      {% for item in meta_items %}
-        {% assign idx_mod = forloop.index | modulo: 3 %}
-        {% if idx_mod == 1 %}<tr>{% endif %}
-        <td class="meta-cell{% if meta_items.size > 3 and forloop.index <= 3 %} meta-cell-bordered{% endif %}">
-          {% if item == "issue_date" %}
-            <span class="meta-label">{{ labels.issue_date }}</span>
-            <span class="meta-value">{{ document.issue_date | date: 'default', contact.country }}</span>
-          {% elsif item == "service_date" %}
-            <span class="meta-label">{{ labels.service_date }}</span>
-            <span class="meta-value">{{ document.supply_date | default: document.issue_date | date: 'default', contact.country }}</span>
-          {% elsif item == "due_date" %}
-            <span class="meta-label">{{ labels.due_date }}</span>
-            <span class="meta-value">{{ document.due_date | date: 'default', contact.country }}</span>
-          {% elsif item == "po_number" %}
-            <span class="meta-label">{{ labels.po_number }}</span>
-            <span class="meta-value">{{ document.po_number }}</span>
-          {% elsif item == "valid_until" %}
-            <span class="meta-label">{{ labels.valid_until }}</span>
-            <span class="meta-value">{{ document.valid_until | date: 'default', contact.country }}</span>
-          {% elsif item == "related_document" %}
-            <span class="meta-label">{{ labels.related_document }}</span>
-            <span class="meta-value">
-              {{ document.related_document_type | localize_document_type: labels }}
-              {{ document.related_document_number }}
-            </span>
-          {% endif %}
-        </td>
-        {% if idx_mod == 0 or forloop.last %}
-          {% if forloop.last and idx_mod == 1 %}
-            <td class="meta-cell" aria-hidden="true"></td><td class="meta-cell" aria-hidden="true"></td>
-          {% elsif forloop.last and idx_mod == 2 %}
-            <td class="meta-cell" aria-hidden="true"></td>
-          {% endif %}
-          </tr>
-        {% endif %}
-      {% endfor %}
-    </tbody>
-  </table>
-
-  <!-- ④ parties (standalone) -->
-  <div class="divider-line" aria-hidden="true"></div>
-
-  {% if document.shipping_address != blank %}
-    {% assign party_col_class = "party-cell-3col" %}
-  {% else %}
-    {% assign party_col_class = "party-cell-2col" %}
-  {% endif %}
-
-  <table class="parties-table" role="presentation">
-    <tbody>
-      <tr>
-        <td class="party-cell {{ party_col_class }}">
-          <span class="party-section-label">{{ labels.from }}</span>
-          <address class="party-body">
-            <span class="party-name">{{ account.full_name }}</span><br>
-            {{ document.account_address | newline_to_br }}
-            {% if document.account_tax_id != blank %}
-              <br><span class="party-field-label">{{ labels.tax_id }}:</span> {{ document.account_tax_id }}
-            {% endif %}
-            {% if account.email != blank %}
-              <br>{{ account.email }}
-            {% endif %}
-          </address>
-        </td>
-        <td class="party-cell {{ party_col_class }}{% if document.shipping_address == blank %} party-cell-last{% endif %}">
-          <span class="party-section-label">{{ labels.to }}</span>
-          <address class="party-body">
-            <span class="party-name">{{ contact.full_name | default: document.contact }}</span>
-            {% if contact.contact_person != blank %}
-              <br>{{ contact.contact_person }}
-            {% endif %}
-            {% if contact.department != blank %}
-              <br>{{ contact.department }}
-            {% endif %}
-            <br>{{ document.billing_address | newline_to_br }}
-            {% if document.tax_id != blank %}
-              <br><span class="party-field-label">{{ labels.tax_id }}:</span> {{ document.tax_id }}
-            {% endif %}
-            {% if contact.email != blank %}
-              <br>{{ contact.email }}
-            {% endif %}
-          </address>
-        </td>
-        {% if document.shipping_address != blank %}
-        <td class="party-cell party-cell-3col party-cell-last">
-          <span class="party-section-label">{{ labels.shipping_address }}</span>
-          <address class="party-body">
-            {{ document.shipping_address | newline_to_br }}
-          </address>
-        </td>
-        {% endif %}
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- ⑤ color divider bar (standalone) -->
-  <div class="divider-bar" aria-hidden="true"></div>
-
-  <!-- ⑥ Liquid assigns — computed before content table (colspan depends on has_discounts) -->
-  {% assign has_discounts = false %}
-  {% for item in document.items %}
-    {% if item.discount_rate > 0 %}{% assign has_discounts = true %}{% endif %}
+  {% assign has_retention = false %}
+  {% for tax in document.taxes %}{% if tax.rate < 0 %}{% assign has_retention = true %}{% endif %}{% endfor %}
+  {% assign two_taxes = false %}
+  {% for item in document.items %}{% if item.tax_2_rate > 0 %}{% assign two_taxes = true %}{% endif %}{% endfor %}
+  <!-- one column and one total per tax name on the document (GST, PST, VAT...); withholdings keep their own -->
+  {% assign names_str = '|' %}{% assign retention_name = '' %}
+  {% for tax in document.taxes %}
+    {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+    {% if tax.rate < 0 %}{% assign retention_name = name %}{% else %}
+      {% assign key = '|' | append: name | append: '|' %}
+      {% unless names_str contains key %}{% assign names_str = names_str | append: name | append: '|' %}{% endunless %}
+    {% endif %}
   {% endfor %}
-  {% if document.payment_details != blank or document.payment_notice != blank or document.state == "paid" %}{% assign show_payment = true %}{% endif %}
-  {% if document.notes != blank or document.vat_notice != blank %}{% assign show_notes = true %}{% endif %}
-  {% assign invoice_typology_key = "invoice_typology_" | append: document.invoice_typology %}
+  {% assign tax_names = names_str | remove_first: '|' | split: '|' %}
+  {% assign tax_heading = labels.tax %}{% if tax_names.size == 1 %}{% assign tax_heading = tax_names | first %}{% endif %}
+  {% assign has_discounts = false %}
+  {% for item in document.items %}{% if item.discount_rate > 0 %}{% assign has_discounts = true %}{% endif %}{% endfor %}
 
-  <!-- ⑦ content table: tfoot + items + post-items content -->
-  <table class="items-table">
-    <colgroup>
-      <col style="width:40%">
-      {% if has_discounts %}
-        <col style="width:8%">
-        <col style="width:11%">
-        <col style="width:8%">
-        <col style="width:8%">
-        <col style="width:14%">
-      {% else %}
-        <col style="width:10%">
-        <col style="width:13%">
-        <col style="width:10%">
-        <col style="width:14%">
-      {% endif %}
-    </colgroup>
-
-    <tbody>
-
-      <!-- items header (in tbody — no thead, prevents column header repeat on new pages) -->
-      <tr class="items-header">
-        <th class="col-left"  scope="col">{{ labels.description }}</th>
-        <th class="col-right" scope="col">{{ labels.quantity }}</th>
-        <th class="col-right" scope="col">{{ labels[document.unit_price_label_key] }}</th>
-        {% if has_discounts %}<th class="col-right" scope="col">{{ labels.discount }}</th>{% endif %}
-        <th class="col-right" scope="col">{{ labels.rate }}</th>
-        <th class="col-right" scope="col">{{ labels[document.subtotal_label_key] }}</th>
+  <table class="items">
+    <thead>
+      <tr>
+        <th>{{ labels.description }}</th>
+        <th class="right">{{ labels.quantity }}</th>
+        <th class="right">{{ labels[document.unit_price_label_key] }}</th>
+        {% if has_discounts %}<th class="right">{{ labels.discount }}</th>{% endif %}
+        {% for name in tax_names %}<th class="right">{{ name }}</th>{% endfor %}
+        {% if has_retention %}<th class="right">{{ retention_name }}</th>{% endif %}
+        <th class="right">{{ labels[document.subtotal_label_key] }}</th>
       </tr>
-
-      <!-- item rows — each item is its own <tr> for wkhtmltopdf pagination -->
+    </thead>
+    <tbody>
       {% for item in document.items %}
-      <tr class="item-row">
+      <tr>
         <td>{{ item.description }}</td>
-        <td class="col-right">{{ item.quantity | precision }}</td>
-        <td class="col-right">{{ item.unit_price | precision }}</td>
-        {% if has_discounts %}
-          <td class="col-right">{% if item.discount_rate > 0 %}{{ item.discount_rate | precision }}%{% else %}—{% endif %}</td>
-        {% endif %}
-        {% assign has_tax1 = false %}
-        {% assign has_tax2 = false %}
-        {% if item.tax_1_rate != blank and item.tax_1_rate != 0 %}{% assign has_tax1 = true %}{% endif %}
-        {% if item.tax_2_rate != blank and item.tax_2_rate != 0 %}{% assign has_tax2 = true %}{% endif %}
-        <td class="col-right">
-          {% if has_tax1 == false and has_tax2 == false %}
-            —
-          {% elsif has_tax1 and has_tax2 %}
-            {{ item.tax_1_rate | precision }}%<br>{{ item.tax_2_rate | precision }}%
-          {% elsif has_tax1 %}
-            {{ item.tax_1_rate | precision }}%
-          {% else %}
-            {{ item.tax_2_rate | precision }}%
-          {% endif %}
-        </td>
-        <td class="col-right">{{ item.subtotal }}</td>
+        <td class="right">{{ item.quantity | precision }}</td>
+        <td class="right">{% assign amount = item.unit_price | money %}{% if amount contains '-' %}-{{ amount | remove_first: '-' }}{% else %}{{ amount }}{% endif %}</td>
+        {% if has_discounts %}<td class="right">{% if item.discount_rate > 0 %}{{ item.discount_rate | precision }}%{% else %}&ndash;{% endif %}</td>{% endif %}
+        {% for name in tax_names %}<td class="right">{% if item.tax_1_name == name %}{{ item.tax_1_rate | precision }}%{% elsif item.tax_2_name == name %}{{ item.tax_2_rate | precision }}%{% else %}&ndash;{% endif %}</td>{% endfor %}
+        {% if has_retention %}<td class="right">{% if item.tax_2_rate < 0 %}{{ item.tax_2_rate | precision }}%{% elsif item.tax_1_rate < 0 %}{{ item.tax_1_rate | precision }}%{% else %}&ndash;{% endif %}</td>{% endif %}
+        <td class="right">{% assign amount = item.subtotal | money %}{% if amount contains '-' %}-{{ amount | remove_first: '-' }}{% else %}{{ amount }}{% endif %}</td>
       </tr>
       {% endfor %}
-
-      <!-- financial zone -->
-      <tr>
-        <td class="section-cell" colspan="{% if has_discounts %}7{% else %}6{% endif %}">
-          <table class="financial-zone" role="presentation">
-            <tbody>
-              <tr>
-                <td class="financial-zone-breakdown">
-                  <table class="tax-breakdown-table">
-                    <thead>
-                      <tr>
-                        <th class="col-left"  scope="col">{{ labels.rate }}</th>
-                        <th class="col-right" scope="col">{{ labels.taxable_base }} ({{ document.currency }})</th>
-                        <th class="col-right" scope="col">{{ labels.tax_amount }} ({{ document.currency }})</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {% for document_tax in document.taxes %}
-                      <tr class="tax-body-row">
-                        <td>{{ document_tax.country }} {{ document_tax.label }}</td>
-                        <td class="col-right">{{ document_tax.taxable_base }}</td>
-                        <td class="col-right">
-                          {{ document_tax.amount }}
-                          {% if document_tax.currency != document.currency %}
-                            <br><span style="color:#737373">{{ document_tax.local_amount }} {{ document_tax.currency }}</span>
-                          {% endif %}
-                        </td>
-                      </tr>
-                      {% endfor %}
-                      <tr class="tax-total-row">
-                        <td></td>
-                        <td class="col-right">{{ document.taxable_base }}</td>
-                        <td class="col-right">{{ document.tax_amount }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </td>
-                <td class="financial-zone-summary">
-                  <table class="summary-table" role="presentation">
-                    <tbody>
-                      <tr class="summary-row">
-                        <td class="summary-label">{{ labels.subtotal }}</td>
-                        <td class="summary-value">{{ document.subtotal }}</td>
-                      </tr>
-                      {% if document.discount > 0 %}
-                      <tr class="summary-row">
-                        <td class="summary-label">{{ labels.discount }}</td>
-                        <td class="summary-value">-{{ document.discount }}</td>
-                      </tr>
-                      {% endif %}
-                      <tr class="summary-row">
-                        <td class="summary-label">{{ labels.tax }}</td>
-                        <td class="summary-value">{{ document.tax_amount }}</td>
-                      </tr>
-                      <tr class="summary-total-row">
-                        <td class="summary-label">{{ labels.total }} ({{ document.currency }})</td>
-                        <td class="summary-value">{{ document.total }}</td>
-                      </tr>
-                      <tr class="summary-row">
-                        <td class="summary-label">{{ labels.amount_paid }}</td>
-                        <td class="summary-value">{{ document.amount_paid }}</td>
-                      </tr>
-                      <tr class="balance-due-row">
-                        <td class="summary-label">{{ labels.amount_due }}</td>
-                        <td class="summary-value">{{ document.amount_due }}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </td>
-      </tr>
-
-      <!-- currency conversion (conditional) -->
-      {% if document.exchange %}
-      <tr>
-        <td class="section-cell" colspan="{% if has_discounts %}7{% else %}6{% endif %}">
-          <div class="currency-section-label">{{ labels.currency_conversion }}</div>
-          <table class="currency-table" role="presentation">
-            <tbody>
-              <tr class="currency-row">
-                <td class="currency-label">{{ labels.exchange_rate }}</td>
-                <td class="currency-value">1 {{ document.currency }} = {{ document.exchange_rate }} {{ account.currency }}</td>
-              </tr>
-              <tr class="currency-row">
-                <td class="currency-label">{{ labels.tax }} ({{ account.currency }})</td>
-                <td class="currency-value">{{ document.tax_amount_exchange }}</td>
-              </tr>
-              <tr class="currency-row">
-                <td class="currency-label">{{ labels.total }} ({{ account.currency }})</td>
-                <td class="currency-value">{{ document.total_exchange }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </td>
-      </tr>
-      {% endif %}
-
-      <!-- other info: payment details + notes (conditional) -->
-      {% if show_payment or show_notes %}
-      <tr>
-        <td class="section-cell" colspan="{% if has_discounts %}7{% else %}6{% endif %}">
-          <table class="other-info-table" role="presentation">
-            <tbody>
-              <tr>
-                {% if show_payment and show_notes %}
-                  <td class="other-info-cell other-info-half other-info-half-left">
-                    <span class="other-info-label">{{ labels.payment_details }}</span>
-                    <div class="other-info-value">{{ document.payment_details | newline_to_br }}</div>
-                    <div class="other-info-value">{{ document.payment_notice | newline_to_br }}</div>
-                    {% unless document.payment_details != blank or document.payment_notice != blank %}
-                      {% if document.state == "paid" %}
-                        {% assign payment = document.payments | last %}
-                        {{ labels.paid }}: {{ payment.payment_method_text }}
-                      {% endif %}
-                    {% endunless %}
-                  </td>
-                  <td class="other-info-cell other-info-half">
-                    <span class="other-info-label">{{ labels.notes }}</span>
-                    <div class="other-info-value">{{ document.notes | newline_to_br }}</div>
-                    <div class="other-info-value">{{ document.vat_notice | newline_to_br }}</div>
-                  </td>
-                {% elsif show_payment %}
-                  <td class="other-info-cell" colspan="2">
-                    <span class="other-info-label">{{ labels.payment_details }}</span>
-                    <div class="other-info-value">{{ document.payment_details | newline_to_br }}</div>
-                    <div class="other-info-value">{{ document.payment_notice | newline_to_br }}</div>
-                    {% unless document.payment_details != blank or document.payment_notice != blank %}
-                      {% if document.state == "paid" %}
-                        {% assign payment = document.payments | last %}
-                        {{ labels.paid }} — {{ payment.payment_method_text }}
-                      {% endif %}
-                    {% endunless %}
-                  </td>
-                {% elsif show_notes %}
-                  <td class="other-info-cell" colspan="2">
-                    <span class="other-info-label">{{ labels.notes }}</span>
-                    <div class="other-info-value">{{ document.notes | newline_to_br }}</div>
-                    <div class="other-info-value">{{ document.vat_notice | newline_to_br }}</div>
-                  </td>
-                {% endif %}
-              </tr>
-            </tbody>
-          </table>
-        </td>
-      </tr>
-      {% endif %}
-
-      <!-- account legal details (conditional) -->
-      {% assign show_account_legal = false %}
-      {% if account.legal_form != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if account.registration_number != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if account.trade_register != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if account.professional_register_number != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if account.activity_code != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if account.tax_accounting_method != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if document.invoice_typology != blank %}{% assign show_account_legal = true %}{% endif %}
-      {% if show_account_legal %}
-      <tr>
-        <td class="section-cell" colspan="{% if has_discounts %}7{% else %}6{% endif %}">
-          <div class="legal-text">{% assign sep = '' %}{% if account.legal_form != blank %}{{ sep }}{{ labels.legal_form }}: {{ account.legal_form }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.registration_number != blank %}{{ sep }}{{ labels.registration_number }}: {{ account.registration_number }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.trade_register != blank %}{{ sep }}{{ labels.trade_register }}: {{ account.trade_register }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.professional_register_number != blank %}{{ sep }}{{ labels.professional_register_number }}: {{ account.professional_register_number }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.activity_code != blank %}{{ sep }}{{ labels.activity_code }}: {{ account.activity_code }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.tax_accounting_method != blank %}{{ sep }}{{ labels.tax_accounting_method }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if document.invoice_typology != blank %}{{ sep }}{{ labels.invoice_typology }}: {{ labels[invoice_typology_key] }}{% endif %}</div>
-          <div class="legal-text">{{ labels.printed_at }} {{ reprint.reprint_timestamp }}</div>
-        </td>
-      </tr>
-      {% endif %}
-
-      <!-- legal (conditional) -->
-      {% if document.legal != blank %}
-      <tr>
-        <td class="section-cell" colspan="{% if has_discounts %}7{% else %}6{% endif %}">
-          <div class="legal-text">{{ document.legal | textilize }}</div>
-        </td>
-      </tr>
-      {% endif %}
-
     </tbody>
   </table>
+
+  <div class="money">
+    <table class="totals" role="presentation">
+      <tr><td>{{ labels.subtotal }}</td><td class="right">{{ document.subtotal | money }}</td></tr>
+      {% if document.discount > 0 %}<tr><td>{{ labels.discount }}</td><td class="right">-{{ document.discount | money }}</td></tr>{% endif %}
+      {% if tax_names.size > 1 or has_retention %}
+      {% for tax in document.taxes %}{% unless tax.rate < 0 %}
+      {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+      <tr><td>{{ name }} {{ tax.rate | precision }}%</td><td class="right">{{ tax.amount | money }}</td></tr>
+      {% endunless %}{% endfor %}
+      {% elsif document.tax_amount != blank %}
+      <tr><td>{{ tax_heading }}</td><td class="right">{{ document.tax_amount | money }}</td></tr>
+      {% endif %}
+      {% for tax in document.taxes %}{% if tax.rate < 0 %}
+      {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+      <tr><td>{{ name }} {{ tax.rate | precision }}%</td><td class="right">{% assign amount = tax.amount | money %}{% if amount contains '-' %}-{{ amount | remove_first: '-' }}{% else %}{{ amount }}{% endif %}</td></tr>
+      {% endif %}{% endfor %}
+      <tr class="grand"><td>{{ labels.total }} ({{ document.currency }})</td><td class="right">{{ document.total | money }}</td></tr>
+      {% if document.amount_paid > 0 and credit == false %}
+      {% if document.state != 'paid' %}<tr><td>{{ labels.amount_paid }}</td><td class="right">{{ document.amount_paid | money }}</td></tr>{% endif %}
+      <tr><td class="strong">{{ labels.amount_due }}</td><td class="right strong">{{ document.amount_due | money }}</td></tr>
+      {% endif %}
+    </table>
+
+    {% if document.taxes.size > 0 %}
+    <table class="taxes">
+      <tr>
+        <th>{{ labels.tax_breakdown }}</th>
+        <th class="right">{{ labels.taxable_base }} ({{ document.currency }})</th>
+        <th class="right">{{ tax_heading }} ({{ document.currency }})</th>
+      </tr>
+      {% assign tax_lines = 0 %}
+      {% for tax in document.taxes %}{% unless tax.rate < 0 %}
+      {% assign tax_lines = tax_lines | plus: 1 %}
+      <tr>
+        {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+        <td>{{ tax.country }} {{ name }} {{ tax.rate | precision }}%</td>
+        <td class="right">{{ tax.taxable_base | money }}</td>
+        <td class="right">{{ tax.amount | money }}{% if tax.currency != document.currency %}{% unless document.exchange and tax.currency == account.currency %}<span class="local">{{ tax.local_amount | money_with_currency }}</span>{% endunless %}{% endif %}</td>
+      </tr>
+      {% endunless %}{% endfor %}
+      {% if tax_lines > 1 %}{% unless two_taxes %}
+      <tr class="sum"><td>{{ labels.total }}</td><td class="right">{{ document.taxable_base | money }}</td><td class="right">{% if has_retention %}{% assign sum = 0 %}{% for tax in document.taxes %}{% unless tax.rate < 0 %}{% assign value = tax.amount | money_to_number %}{% assign sum = sum | plus: value %}{% endunless %}{% endfor %}{{ sum | round: 2 | money: false, true, document.currency }}{% else %}{{ document.tax_amount | money }}{% endif %}</td></tr>
+      {% endunless %}{% endif %}
+    </table>
+    {% endif %}
+
+    {% if document.exchange %}
+    <div class="conversion">
+      <div class="conversion-title">{{ labels.currency_conversion }} ({{ account.currency }}) &nbsp;·&nbsp; {{ labels.exchange_rate }}: 1 {{ document.currency }} = {{ document.exchange_rate }} {{ account.currency }}</div>
+      {% assign collected = 0 %}{% assign collected_count = 0 %}{% assign covered_count = 0 %}
+      {% for tax in document.taxes %}{% if tax.rate >= 0 %}
+      {% assign collected_count = collected_count | plus: 1 %}
+      {% if tax.currency == account.currency %}
+      {% assign covered_count = covered_count | plus: 1 %}
+      {% assign value = tax.local_amount | money_to_number %}{% assign collected = collected | plus: value %}
+      {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+      <span class="pair">{{ tax.country }} {{ name }} {{ tax.rate | precision }}% <b>{{ tax.local_amount | money }}</b></span>
+      {% endif %}
+      {% endif %}{% endfor %}
+      <!-- with withholdings the app's total is net of them, so the tax collected is added up here -->
+      {% if has_retention and covered_count == collected_count %}
+      {% assign collected = collected | round: 2 %}
+      <span class="pair">{{ labels.total }} {{ tax_heading }} <b>{{ collected | money: false, true, account.currency }}</b></span>
+      {% for tax in document.taxes %}{% if tax.currency == account.currency and tax.rate < 0 %}
+      {% assign amount = tax.local_amount | money %}
+      {% assign parts = tax.label | split: ' (' %}{% assign name = tax.label %}{% if parts.size > 1 %}{% assign suffix = ' (' | append: parts.last %}{% assign name = tax.label | remove: suffix %}{% endif %}
+      <span class="pair">{{ tax.country }} {{ name }} {{ tax.rate | precision }}% <b>{% if amount contains '-' %}-{{ amount | remove_first: '-' }}{% else %}{{ amount }}{% endif %}</b></span>
+      {% endif %}{% endfor %}
+      {% else %}
+      <span class="pair">{{ labels.total }} {{ tax_heading }} <b>{{ document.tax_amount_exchange | money }}</b></span>
+      {% endif %}
+      <span class="pair">{{ labels.total }} <b>{{ document.total_exchange | money }}</b></span>
+    </div>
+    {% endif %}
+    {% if document.vat_notice != blank %}<div class="notice">{{ document.vat_notice | newline_to_br }}</div>{% endif %}
+  </div>
+
+  <table class="other" role="presentation"><tr>
+    {% assign show_bank = false %}{% if document.payment_details != blank and document.state != 'paid' and credit == false %}{% assign show_bank = true %}{% endif %}
+    {% if show_bank %}<td><span class="label">{{ labels.payment_details }}</span>{{ document.payment_details | newline_to_br }}</td>{% endif %}
+    {% if document.notes != blank %}<td><span class="label">{{ labels.notes }}</span>{{ document.notes | newline_to_br }}</td>{% endif %}
+  </tr></table>
+
+  {% if document.payment_notice != blank %}<div class="notice">{{ document.payment_notice | newline_to_br }}</div>{% endif %}
+
+  {% assign invoice_typology_key = "invoice_typology_" | append: document.invoice_typology %}
+  <div class="legal">
+    <div>{% assign sep = '' %}{% if account.legal_form != blank %}{{ sep }}{{ labels.legal_form }}: {{ account.legal_form }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.registration_number != blank %}{{ sep }}{{ labels.registration_number }}: {{ account.registration_number }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.trade_register != blank %}{{ sep }}{{ labels.trade_register }}: {{ account.trade_register }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.professional_register_number != blank %}{{ sep }}{{ labels.professional_register_number }}: {{ account.professional_register_number }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.activity_code != blank %}{{ sep }}{{ labels.activity_code }}: {{ account.activity_code }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if account.tax_accounting_method != blank %}{{ sep }}{{ labels.tax_accounting_method }}{% assign sep = ' &nbsp;·&nbsp; ' %}{% endif %}{% if document.invoice_typology != blank %}{{ sep }}{{ labels.invoice_typology }}: {{ labels[invoice_typology_key] }}{% endif %}</div>
+    {% if document.legal != blank %}<div>{{ document.legal | textilize }}</div>{% endif %}
+    {% if reprint.applicable %}<div>{{ labels.printed_at }} {{ reprint.reprint_timestamp }}</div>{% endif %}
+  </div>
 
 </body>
 </html>
