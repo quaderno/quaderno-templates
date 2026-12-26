@@ -291,7 +291,7 @@
             <span class="meta-value">{{ document.issue_date | date: 'default', contact.country }}</span>
           {% elsif item == "service_date" %}
             <span class="meta-label">{{ labels.service_date }}</span>
-            <span class="meta-value">{{ document.issue_date | date: 'default', contact.country }}</span>
+            <span class="meta-value">{{ document.supply_date | default: document.issue_date | date: 'default', contact.country }}</span>
           {% elsif item == "due_date" %}
             <span class="meta-label">{{ labels.due_date }}</span>
             <span class="meta-value">{{ document.due_date | date: 'default', contact.country }}</span>
