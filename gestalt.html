@@ -55,20 +55,6 @@
       background-size: contain;
     }
 
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 4px;
-      vertical-align: middle;
-      margin-left: 8px;
-    }
-    .badge-draft       { background-color: #EBEBEB; color: #525252; border: 1px dashed rgba(82,82,82,.1); }
-    .badge-outstanding { background-color: #FFEDD4; color: #9F2D00; border: 1px solid rgba(159,45,0,.1); }
-    .badge-paid        { background-color: #A4F4C0; color: #016630; border: 1px solid rgba(1,102,48,.1); }
-    .badge-overdue     { background-color: #FFE2E2; color: #9F0712; border: 1px solid rgba(159,7,18,.1); }
-    .badge-canceled    { background-color: #E5E5E5; color: #404040; border: 1px solid rgba(64,64,64,.2); }
     .reprint-qualifier           { font-size: 13px; font-style: italic; font-weight: 600; color: #525252; }
     .reprint-qualifier--original { color: #A3A3A3; }
 
@@ -257,13 +243,6 @@
           {% endif %}
           <div class="title-line">
             <h1 class="doc-title">{{ title }}</h1>
-            {% if document.cancelled_with_credit_note %}<span class="badge badge-canceled">{{ labels.canceled }}</span>
-            {% elsif document.state == 'paid' %}<span class="badge badge-paid">{{ labels.paid }}</span>
-            {% elsif document.state == 'outstanding' %}<span class="badge badge-outstanding">{{ labels.outstanding }}</span>
-            {% elsif document.state == 'late' %}<span class="badge badge-overdue">{{ labels.late }}</span>
-            {% elsif document.state == 'draft' %}<span class="badge badge-draft">{{ labels.draft }}</span>
-            {% else %}<span class="badge badge-{{document.state}}">{{ document.state | capitalize }}</span>
-            {% endif %}
           </div>
           <div class="doc-number">
             {{labels.number}} {{ document.number }}
