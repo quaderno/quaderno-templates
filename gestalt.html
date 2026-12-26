@@ -29,10 +29,10 @@
     .divider-line { margin-top: 24px; border-top: 1px solid #E5E5E5; margin-bottom: 24px; }
     .divider-bar  { margin-top: 24px; height: 6px; border-radius: 3px; background-color: {{ account.color_scheme }}; margin-bottom: 24px; }
 
-    /* header */
+    /* header: logo, title and number on the left, verification QR on the right */
     .header-table      { width: 100%; }
-    .header-title-cell { vertical-align: top; width: 70%; }
-    .header-logo-cell  { vertical-align: top; text-align: right; width: 30%; }
+    .header-title-cell { vertical-align: top; }
+    .header-qr-cell    { vertical-align: top; width: 1%; padding-left: 16px; white-space: nowrap; }
     .title-line        { line-height: 1.2; }
     .doc-title {
       display: inline-block;
@@ -48,9 +48,9 @@
       display: block;
       width: 190px;
       height: 65px;
-      margin-left: auto;
+      margin-bottom: 12px;
       background-repeat: no-repeat;
-      background-position: right center;
+      background-position: left center;
       -webkit-background-size: contain;
       background-size: contain;
     }
@@ -222,8 +222,8 @@
     .other-info-value     { font-size: 10px; }
     .legal-text           { font-size: 8px; line-height: 1.5; color: #737373; }
 
-    /* verification code (server-injected) */
-    .verification-code { margin: 10px 0; text-align: right; font-size: 9px; }
+    /* verification code and QR */
+    .verification-code { text-align: right; font-size: 9px; }
 
     /* footer */
     .footer-cell  { padding-top: 10px; }
@@ -252,6 +252,9 @@
     <tbody>
       <tr>
         <td class="header-title-cell">
+          {% if account.logo_url != blank %}
+            <div class="logo-frame" style="background-image:url('{{ account.logo_url }}')" role="img" aria-label="{{ account.full_name }}"></div>
+          {% endif %}
           <div class="title-line">
             <h1 class="doc-title">{{ title }}</h1>
             {% if document.cancelled_with_credit_note %}<span class="badge badge-canceled">{{ labels.canceled }}</span>
@@ -274,11 +277,7 @@
             {% endif %}
           </div>
         </td>
-        <td class="header-logo-cell">
-          {% if account.logo_url != blank %}
-            <div class="logo-frame" style="background-image:url('{{ account.logo_url }}')" role="img" aria-label="{{ account.full_name }}"></div>
-          {% endif %}
-        </td>
+        <td class="header-qr-cell">{{ document.verification_qr }}</td>
       </tr>
     </tbody>
   </table>
