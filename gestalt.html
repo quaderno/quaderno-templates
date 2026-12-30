@@ -95,7 +95,7 @@
       <h1>{{ title }}{% if sandbox %}<span class="demo">Demo, no legal value</span>{% endif %}</h1>
       <div class="number">{{ labels.number }}: {{ document.number }}</div>
       <div class="number">{{ labels.issue_date }}: {{ document.issue_date | date: 'default', contact.country }}</div>
-      {% unless estimate or credit %}<div class="number">{{ labels.service_date }}: {{ document.supply_date | default: document.issue_date | date: 'default', contact.country }}</div>{% endunless %}
+      {% unless estimate or credit %}<div class="number">{{ labels.supply_date }}: {{ document.supply_date | default: document.issue_date | date: 'default', contact.country }}</div>{% endunless %}
       {% if document.valid_until != blank %}<div class="number">{{ labels.valid_until }}: {{ document.valid_until | date: 'default', contact.country }}</div>{% endif %}
       {% if document.po_number != blank and credit == false %}<div class="number">{{ labels.po_number }}: {{ document.po_number }}</div>{% endif %}
       {% if document.related_document_type != blank %}<div class="number">{{ labels.related_document }}: {{ document.related_document_type | localize_document_type: labels }} {{ document.related_document_number }}{% if document.related_document_date != blank %}, {{ document.related_document_date | date: 'default', contact.country }}{% endif %}</div>{% endif %}
